@@ -2,6 +2,12 @@
 
 A private image-to-video studio with an English interface. Members upload images, write prompts, select duration, aspect ratio, and resolution, then preview or download results from their personal history. Simulation uses original planet clips. Uploaded images and prompts do not change the sample content.
 
+## Try it on ChatGPT Sites
+
+Open the [private studio](https://black-owl-motion-studio.joey-sctnnn.chatgpt.site) with the owner's ChatGPT account. Select a reference still, write a prompt, choose a resolution, and click **Generate simulation**. The hosted studio saves prompts and generation history. It discards uploaded images after validation and returns a sample MP4 matching the selected settings.
+
+The hosted Worker shares the Django workspace template and static assets. After building the local sample videos, run `python sites/export.py runtime/sites-preview` in the project environment. From the exported directory, run `node build.mjs` to build the Sites Worker. The hosting manifest and database migrations live under `sites/`.
+
 ## Start on Windows
 
 Install Python 3.12+ and FFmpeg with the H.264 `libx264` encoder on PATH. Open **Mulai Studio.cmd** in the project folder. The launcher installs dependencies, applies database migrations, builds shared sample MP4s, and opens the studio. Keep the launcher running while using the app.

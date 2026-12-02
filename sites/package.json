@@ -1,0 +1,6 @@
+{
+  "name": "black-owl-motion-studio",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs" }
+}
