@@ -55,7 +55,7 @@ async function app(request,env) {
   const render=(title,content)=>page(title,content,workspace,label,isAdmin);
   if(p==="/admin/") {
     if(!isAdmin)return new Response("Not found",{status:404});
-    return handleKlingAdmin(request,env,owner,stmt,render,go);
+    return handleProviderAdmin(request,env,owner,stmt,render,go);
   }
   if(request.method==="POST") {
     if(request.headers.get("origin")!==url.origin)return json({error:"Reload the page and try again."},403);
