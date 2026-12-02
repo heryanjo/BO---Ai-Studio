@@ -1,0 +1,12 @@
+.venv/
+.env
+.env.*
+!.env.example
+runtime/
+__pycache__/
+*.py[cod]
+*.sqlite3*
+*.mp4
+node_modules/
+test-results/
+.ruff_cache/

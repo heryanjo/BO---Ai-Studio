@@ -1,0 +1,1 @@
+{% extends "studio/base.html" %}{% block title %}{{ title }}{% endblock %}{% block content %}<main class="canvas"><header class="page-head"><div><h1>{{ title }}</h1></div></header><form method="post" class="panel form-panel">{% csrf_token %}{{ form.as_p }}<button class="primary">Simpan perubahan</button></form></main>{% endblock %}

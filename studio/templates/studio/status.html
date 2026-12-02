@@ -1,0 +1,1 @@
+<span class="status {{ job.status }}">{% if job.status == "queued" %}Dalam antrean{% elif job.status == "processing" %}Diproses{% elif job.status == "completed" %}Selesai{% else %}Gagal{% endif %}</span>
