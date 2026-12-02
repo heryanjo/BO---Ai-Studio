@@ -59,7 +59,26 @@ function configureEditor() {
     editor.focus();
   };
   let objectUrl;
+  const references = Array.from(document.querySelectorAll("[data-reference]"));
+  const monitorImage = $(".monitor-art");
+  const stillTitle = $("#still-title");
+  let selectionVersion = 0;
+
+  function updateMonitor(file, reference) {
+    references.forEach(button => {
+      button.setAttribute("aria-pressed", String(button === reference));
+    });
+    if (!stillTitle || !monitorImage) return;
+    const image = references[0].querySelector("img");
+    monitorImage.src = file ? objectUrl : image.src;
+    monitorImage.alt = file ? "Selected source image" : "Cosmic Cliffs in the Carina Nebula";
+    monitorImage.classList.toggle("source-frame", Boolean(file));
+    stillTitle.textContent = reference?.querySelector("span").textContent ?? file?.name ?? "Cosmic Cliffs";
+    $("#still-credit").textContent = reference?.dataset.credit ?? (file ? "Source image" : "Carina Nebula · NASA, ESA, CSA, STScI");
+    $(".monitor-status").textContent = file ? "Source image" : "Reference still";
+  }
   function clearImage() {
+    selectionVersion++;
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     source.value = "";
     form.elements.reuse.value = "";
@@ -68,8 +87,10 @@ function configureEditor() {
     $("#drop-hint").hidden = false;
     $("#replace").hidden = $("#remove").hidden = true;
     $("#filename").textContent = "";
+    updateMonitor(null, null);
   }
-  source.onchange = () => {
+  function selectImage(reference = null) {
+    selectionVersion++;
     const file = source.files[0];
     if (!file) return;
     if (
@@ -88,7 +109,28 @@ function configureEditor() {
     $("#replace").hidden = $("#remove").hidden = false;
     $("#filename").textContent =
       file.name + " · " + Math.ceil(file.size / 1024) + " KB";
-  };
+    updateMonitor(file, reference);
+  }
+  source.onchange = () => selectImage();
+  for (const button of references) {
+    button.setAttribute("aria-pressed", "false");
+    button.addEventListener("click", async () => {
+      const version = ++selectionVersion;
+      try {
+        const response = await fetch(button.querySelector("img").src);
+        if (!response.ok) throw new Error();
+        const blob = await response.blob();
+        if (version !== selectionVersion) return;
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([blob], button.dataset.reference + ".webp", {type:"image/webp"}));
+        source.files = transfer.files;
+        selectImage(button);
+        toast("Source image selected.");
+      } catch {
+        if (version === selectionVersion) toast("Could not load this reference. Choose another image.");
+      }
+    });
+  }
   preview.onerror = () => {
     clearImage();
     toast("The image could not be read.");

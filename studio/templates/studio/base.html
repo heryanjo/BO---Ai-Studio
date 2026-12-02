@@ -1,6 +1,7 @@
 {% load static %}<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#100f14">
   <title>{% block title %}Studio{% endblock %} · {{ studio_name }}</title><link rel="icon" href="{% static 'studio/mark.svg' %}"><link rel="stylesheet" href="{% static 'studio/app.css' %}">
+  <link rel="stylesheet" href="{% static 'studio/workbench.css' %}">
   <script src="{% static 'studio/app.js' %}" defer></script></head>
   <body><svg class="symbols" aria-hidden="true"><defs><symbol id="i-studio" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 3v18m8-18v18M3 8h5m8 0h5M3 16h5m8 0h5"/></symbol>
     <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7m2-5v6l4 2"/></symbol>
@@ -20,10 +21,21 @@
     <symbol id="i-loop" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 8M4 4v6h6"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol></defs></svg>
-    {% if user.is_authenticated %}<div class="shell"><aside class="rail"><a class="brandmark" href="/" title="Studio" aria-label="Studio home"><span class="mark"></span></a>
-      <nav aria-label="Studio navigation"><a href="{% url 'studio' %}" title="Studio" aria-label="Studio" {% if page == 'studio' %}aria-current="page"{% endif %}><svg class="ic" aria-hidden="true"><use href="#i-studio"/></svg></a><a href="{% url 'history' %}" title="Generation history" aria-label="Generation history" {% if page == 'history' %}aria-current="page"{% endif %}><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg></a><a href="{% url 'library' %}" title="Prompt library" aria-label="Prompt library" {% if page == 'library' %}aria-current="page"{% endif %}><svg class="ic" aria-hidden="true"><use href="#i-library"/></svg></a></nav>
-      <nav class="bottom" aria-label="Account"><a href="{% url 'settings' %}" title="Settings" aria-label="Settings" {% if page == 'settings' %}aria-current="page"{% endif %}><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg></a>{% if user.is_superuser %}<a href="{% url 'admin-panel' %}" title="Admin panel" aria-label="Admin panel" {% if page == 'admin' %}aria-current="page"{% endif %}><svg class="ic" aria-hidden="true"><use href="#i-admin"/></svg></a>{% endif %}<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button aria-label="Log out" title="Log out"><svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg></button></form></nav></aside>
-      <div class="main"><header class="top"><a class="wordmark" href="/">{{ studio_name }}</a><div class="identity"><span class="badge"><i></i>Simulation mode</span><a class="avatar" href="/settings/" title="{{ user.username }}">{{ user.username|slice:":1"|upper }}</a></div></header>
+    {% if user.is_authenticated %}
+    <div class="shell"><div class="main">
+      <header class="studio-bar">
+        <a class="wordmark" href="/"><span class="mark" aria-hidden="true"></span>{{ studio_name }}</a>
+        <nav class="studio-nav" aria-label="Workspace">
+          <a href="/" {% if page == 'studio' %}aria-current="page"{% endif %}>Studio</a>
+          <a href="/history/" {% if page == 'history' %}aria-current="page"{% endif %}>History</a>
+          <a href="/prompts/" {% if page == 'library' %}aria-current="page"{% endif %}>Prompts</a>
+        </nav>
+        <div class="account-tools"><span class="badge"><i></i>Simulation mode</span>
+          {% if user.is_superuser %}<a class="tool" href="/admin/" aria-label="Admin panel" title="Admin panel"><svg aria-hidden="true" class="ic"><use href="#i-admin"/></svg></a>{% endif %}
+          <a class="avatar" href="/settings/" aria-label="Account settings" title="{{ user.username }}">{{ user.username|slice:":1"|upper }}</a>
+          <form method="post" action="/logout/">{% csrf_token %}<button class="tool" title="Log out" aria-label="Log out"><svg aria-hidden="true" class="ic"><use href="#i-logout"/></svg></button></form>
+        </div>
+      </header>
     {% endif %}
     {% for message in messages %}<div class="notice" role="status">{{ message }}</div>{% endfor %}
     {% block content %}{% endblock %}
