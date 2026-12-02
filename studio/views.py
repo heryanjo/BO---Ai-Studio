@@ -47,7 +47,7 @@ def sign_in(request):
         identity = request.POST.get("identity", "").strip()
         throttle = "login:" + request.META.get("REMOTE_ADDR", "")
         if cache.get(throttle, 0) >= 12:
-            error = "Terlalu banyak percobaan. Coba lagi dalam 5 menit."
+            error = "Too many attempts. Try again in 5 minutes."
         else:
             user = User.objects.filter(username__iexact=identity).first()
             if not user and "@" in identity:
@@ -63,7 +63,7 @@ def sign_in(request):
                 return redirect("studio")
             cache.add(throttle, 0, 300)
             cache.incr(throttle)
-            error = "Nama pengguna atau kata sandi salah, atau akun dinonaktifkan."
+            error = "Incorrect username or password, or the account is disabled."
     return render(request, "studio/login.html", {"error": error})
 
 
@@ -123,24 +123,31 @@ def valid_uuid(value):
 def generate(request):
     key = valid_uuid(request.POST.get("request_id"))
     if not key:
-        return JsonResponse({"error": "Muat ulang formulir dan coba lagi."}, status=400)
+        return JsonResponse({"error": "Reload the form and try again."}, status=400)
     existing = Generation.objects.filter(owner=request.user, request_id=key).first()
     if existing:
         return JsonResponse({"id": str(existing.pk)})
     cfg = Preferences.current()
     if not cfg.generation_enabled:
-        return JsonResponse({"error": "Pembuatan video dijeda oleh admin."}, status=403)
+        return JsonResponse(
+            {"error": "Video generation has been paused by an administrator."},
+            status=403,
+        )
     prompt = request.POST.get("prompt", "").strip()
     ratio = request.POST.get("ratio")
+    resolution = request.POST.get("resolution", "720p")
     try:
         duration = int(request.POST.get("duration", "0"))
         if (
             not prompt
             or duration not in simulation.DURATIONS
             or ratio not in simulation.RATIOS
+            or resolution not in simulation.RESOLUTIONS
             or request.POST.get("model") != "kling"
         ):
-            raise ValueError("Periksa prompt, model, durasi, dan rasio.")
+            raise ValueError(
+                "Check the prompt, model, duration, aspect ratio, and resolution."
+            )
         if "image" in request.FILES:
             thumb = thumbnail(request.FILES["image"])
         else:
@@ -150,7 +157,7 @@ def generate(request):
                 thumb_expires__gt=timezone.now(),
             ).first()
             if not old or not old.thumbnail:
-                raise ValueError("Pilih gambar untuk memulai.")
+                raise ValueError("Choose an image to get started.")
             thumb = bytes(old.thumbnail)
     except (ValueError, TypeError) as exc:
         return JsonResponse({"error": str(exc)}, status=400)
@@ -161,6 +168,7 @@ def generate(request):
             "prompt": prompt,
             "duration": duration,
             "ratio": ratio,
+            "resolution": resolution,
             "thumbnail": thumb,
             "thumb_expires": timezone.now() + timedelta(days=cfg.thumbnail_days),
         },
@@ -184,15 +192,15 @@ def media(request, pk, kind):
     if kind == "image" and job.thumbnail:
         return HttpResponse(bytes(job.thumbnail), content_type="image/webp")
     if kind in ("video", "download") and job.status == "completed":
-        path = simulation.sample_path(job.ratio, job.duration)
+        path = simulation.sample_path(job.ratio, job.duration, job.resolution)
         if path.is_file():
             return FileResponse(
                 path.open("rb"),
                 content_type="video/mp4",
                 as_attachment=kind == "download",
-                filename=f"simulasi-{job.pk}.mp4",
+                filename=f"simulation-{job.pk}.mp4",
             )
-    raise Http404("Media tidak tersedia.")
+    raise Http404("Media is unavailable.")
 
 
 @login_required
@@ -221,7 +229,7 @@ def history(request):
 @require_POST
 def delete_job(request, pk):
     get_object_or_404(Generation, pk=pk, owner=request.user).delete()
-    messages.success(request, "Riwayat dihapus.")
+    messages.success(request, "Generation deleted.")
     return redirect("history")
 
 
@@ -250,7 +258,7 @@ def edit_prompt(request, pk=None):
         obj = form.save(commit=False)
         obj.owner = request.user
         obj.save()
-        messages.success(request, "Prompt tersimpan.")
+        messages.success(request, "Prompt saved.")
         if request.headers.get("X-Requested-With") == "XMLHttpRequest":
             return JsonResponse({"id": obj.pk, "title": obj.title, "body": obj.body})
         return redirect("library")
@@ -258,7 +266,7 @@ def edit_prompt(request, pk=None):
         request,
         "studio/form.html",
         {
-            "title": "Edit prompt" if pk else "Simpan prompt",
+            "title": "Edit prompt" if pk else "Save prompt",
             "form": form,
             "page": "library",
         },
@@ -277,12 +285,12 @@ def account_settings(request):
     form = PasswordChangeForm(request.user, request.POST or None)
     if request.method == "POST" and form.is_valid():
         update_session_auth_hash(request, form.save())
-        messages.success(request, "Kata sandi diperbarui.")
+        messages.success(request, "Password updated.")
         return redirect("settings")
     return render(
         request,
         "studio/form.html",
-        {"title": "Pengaturan akun", "form": form, "page": "settings"},
+        {"title": "Account settings", "form": form, "page": "settings"},
     )
 
 
@@ -297,7 +305,9 @@ def admin_panel(request):
                 days = int(request.POST.get("days", 0))
                 name = request.POST.get("name", "").strip()
                 if not 1 <= days <= 30 or not 1 <= len(name) <= 80:
-                    raise ValueError("Masukkan nama studio dan retensi 1–30 hari.")
+                    raise ValueError(
+                        "Enter a studio name and a retention period of 1–30 days."
+                    )
                 cfg.name, cfg.thumbnail_days = name, days
                 cfg.generation_enabled = "enabled" in request.POST
                 cfg.save(update_fields=["name", "thumbnail_days", "generation_enabled"])
@@ -305,33 +315,33 @@ def admin_panel(request):
                 key = request.POST.get("key", "").strip()
                 model = request.POST.get("model", "").strip()
                 if len(model) > 100 or len(key) > 4096:
-                    raise ValueError("Konfigurasi terlalu panjang.")
+                    raise ValueError("The configuration is too long.")
                 if key:
                     if not key.isascii() or not key.isprintable():
-                        raise ValueError("Periksa format API key.")
+                        raise ValueError("Check the API key format.")
                     cfg.encrypted_key = kling.encrypt_key(key)
-                cfg.provider_model, cfg.connection = model, "Belum diuji"
+                cfg.provider_model, cfg.connection = model, "Not tested"
                 cfg.save(
                     update_fields=["encrypted_key", "provider_model", "connection"]
                 )
             elif action == "test":
                 if not cfg.encrypted_key:
-                    raise ValueError("Simpan API key terlebih dahulu.")
+                    raise ValueError("Save an API key first.")
                 if not cache.add("kling-test", True, 2):
-                    raise ValueError("Coba lagi beberapa detik kemudian.")
+                    raise ValueError("Try again in a few seconds.")
                 cfg.connection = kling.test_connection(cfg.encrypted_key)
                 cfg.save(update_fields=["connection"])
             elif action == "remove":
                 cfg.encrypted_key, cfg.provider_model, cfg.connection = (
                     "",
                     "",
-                    "Belum diuji",
+                    "Not tested",
                 )
                 cfg.save(
                     update_fields=["encrypted_key", "provider_model", "connection"]
                 )
             messages.success(
-                request, "Pengaturan tersimpan." if action != "test" else cfg.connection
+                request, "Settings saved." if action != "test" else cfg.connection
             )
         except ValueError as exc:
             messages.error(request, str(exc))
@@ -375,19 +385,19 @@ def edit_user(request, pk=None):
         if obj == request.user and (not data["active"] or data["role"] != "admin"):
             form.add_error(
                 None,
-                "Akun admin yang sedang digunakan harus tetap aktif sebagai admin.",
+                "Your current administrator account must stay active with the admin role.",
             )
         else:
             account = form.save()
             if account == request.user:
                 update_session_auth_hash(request, account)
-            messages.success(request, "Akun tersimpan.")
+            messages.success(request, "Account saved.")
             return redirect("admin-panel")
     return render(
         request,
         "studio/form.html",
         {
-            "title": "Edit pengguna" if obj else "Tambah pengguna",
+            "title": "Edit user" if obj else "Add user",
             "form": form,
             "page": "admin",
         },
@@ -399,5 +409,5 @@ def edit_user(request, pk=None):
 def delete_user(request, pk):
     if pk != request.user.pk:
         get_object_or_404(User, pk=pk).delete()
-        messages.success(request, "Akun dan data pribadinya dihapus.")
+        messages.success(request, "Account and personal data deleted.")
     return redirect("admin-panel")

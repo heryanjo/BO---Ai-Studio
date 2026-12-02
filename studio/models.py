@@ -10,7 +10,7 @@ class Preferences(models.Model):
     thumbnail_days = models.PositiveSmallIntegerField(default=1)
     provider_model = models.CharField(max_length=100, blank=True)
     encrypted_key = models.TextField(blank=True)
-    connection = models.CharField(max_length=120, default="Belum diuji")
+    connection = models.CharField(max_length=120, default="Not tested")
 
     @classmethod
     def current(cls):
@@ -37,6 +37,7 @@ class Generation(models.Model):
     prompt = models.TextField()
     duration = models.PositiveSmallIntegerField()
     ratio = models.CharField(max_length=12)
+    resolution = models.CharField(max_length=5, default="720p", blank=True)
     created = models.DateTimeField(auto_now_add=True, db_index=True)
     status = models.CharField(max_length=16, default="queued", db_index=True)
     thumbnail = models.BinaryField(null=True)

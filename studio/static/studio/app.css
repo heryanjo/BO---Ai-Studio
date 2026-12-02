@@ -355,6 +355,9 @@ textarea::placeholder {
 .setting-row {
   margin-top: 21px;
 }
+.resolution-setting {
+  margin-bottom: 22px;
+}
 .labelrow {
   justify-content: space-between;
   gap: 8px;

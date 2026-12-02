@@ -15,6 +15,6 @@ if errorlevel 1 goto failed
 if errorlevel 1 goto failed
 exit /b 0
 :failed
-echo Studio belum dapat dijalankan. Periksa pesan di atas.
+echo Studio could not start. Check the messages above.
 pause
 exit /b 1

@@ -15,9 +15,9 @@ document.addEventListener("click", async (event) => {
     const target = $(copy.dataset.copy);
     try {
       await navigator.clipboard.writeText(target.value ?? target.textContent);
-      toast("Prompt disalin.");
+      toast("Prompt copied.");
     } catch {
-      toast("Akses clipboard ditolak. Pilih teks lalu salin secara manual.");
+      toast("Clipboard access was denied. Select the text and copy it manually.");
     }
   }
   if (event.target.closest("[data-close]")) $("#prompt-dialog").close();
@@ -27,7 +27,7 @@ document.addEventListener("click", async (event) => {
     field.type = field.type === "password" ? "text" : "password";
     eye.setAttribute(
       "aria-label",
-      field.type === "text" ? "Sembunyikan kata sandi" : "Tampilkan kata sandi",
+      field.type === "text" ? "Hide password" : "Show password",
     );
   }
 });
@@ -43,7 +43,7 @@ function configureEditor() {
   const preview = $("#input-preview");
   const editor = $("#prompt");
   const counter = () => {
-    $("#count").textContent = Array.from(editor.value).length + " karakter";
+    $("#count").textContent = Array.from(editor.value).length + " characters";
   };
   counter();
   editor.addEventListener("input", counter);
@@ -77,7 +77,7 @@ function configureEditor() {
       file.size > 10 * 1024 * 1024
     ) {
       clearImage();
-      toast("Pilih JPG, PNG, atau WebP hingga 10 MB.");
+      toast("Choose a JPG, PNG, or WebP image up to 10 MB.");
       return;
     }
     if (objectUrl) URL.revokeObjectURL(objectUrl);
@@ -91,7 +91,7 @@ function configureEditor() {
   };
   preview.onerror = () => {
     clearImage();
-    toast("Gambar tidak dapat dibaca.");
+    toast("The image could not be read.");
   };
   $("#replace").onclick = () => source.click();
   $("#remove").onclick = clearImage;
@@ -112,7 +112,7 @@ function configureEditor() {
   $("#save-prompt").onclick = () => {
     if (!editor.value.trim()) {
       editor.focus();
-      toast("Tulis prompt terlebih dahulu.");
+      toast("Write a prompt first.");
       return;
     }
     $("#save-form").elements.body.value = editor.value;
@@ -138,9 +138,9 @@ function configureEditor() {
       $("#prompt-list").add(new Option(p.title, p.body));
       $("#prompt-dialog").close();
       saving.reset();
-      toast("Prompt tersimpan.");
+      toast("Prompt saved.");
     } catch {
-      toast("Prompt belum tersimpan. Periksa judul dan sesi Anda.");
+      toast("The prompt could not be saved. Check its title and your session.");
     } finally {
       button.disabled = false;
     }
@@ -155,7 +155,7 @@ function configureEditor() {
       !source.files.length &&
       !form.elements.reuse.value
     ) {
-      toast("Pilih gambar sumber terlebih dahulu.");
+      toast("Choose a source image first.");
       source.focus();
       return;
     }
@@ -187,7 +187,7 @@ function configureEditor() {
       bar.hidden = true;
       error.textContent =
         xhr.response?.error ||
-        "Pengiriman gagal. Periksa koneksi atau masuk kembali.";
+        "Submission failed. Check your connection or sign in again.";
       error.hidden = false;
     };
     xhr.send(new FormData(targetForm));
@@ -211,7 +211,7 @@ function configureEditor() {
             return;
           }
           if (state.status === "processing")
-            $(".preview .status").textContent = "Diproses";
+            $(".preview .status").textContent = "Processing";
         }
       } catch {
         /* Retry while the persisted job continues. */

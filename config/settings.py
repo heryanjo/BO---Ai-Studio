@@ -89,7 +89,7 @@ AUTH_PASSWORD_VALIDATORS = [
         "NumericPasswordValidator",
     ]
 ]
-LANGUAGE_CODE = "id"
+LANGUAGE_CODE = "en-us"
 TIME_ZONE = "Asia/Jakarta"
 USE_TZ = True
 STATIC_URL = "/static/"

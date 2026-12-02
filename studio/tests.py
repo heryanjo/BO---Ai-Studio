@@ -28,7 +28,7 @@ class StudioTests(TestCase):
         self.admin = User.objects.create_superuser("director")
         self.client.force_login(self.member)
 
-    def submit(self, key=None):
+    def submit(self, key=None, resolution="720p"):
         return self.client.post(
             "/generate/",
             {
@@ -37,6 +37,7 @@ class StudioTests(TestCase):
                 "duration": "10",
                 "model": "kling",
                 "ratio": "portrait",
+                "resolution": resolution,
                 "image": SimpleUploadedFile("source.png", picture(), "image/png"),
             },
         )
@@ -52,7 +53,7 @@ class StudioTests(TestCase):
 
     def test_simulation_deduplicates_and_recovers(self):
         with TemporaryDirectory() as folder, override_settings(DATA=Path(folder)):
-            path = simulation.sample_path("portrait", 10)
+            path = simulation.sample_path("portrait", 10, "720p")
             path.parent.mkdir()
             path.write_bytes(b"test fixture only")
             key = uuid4()
@@ -64,6 +65,7 @@ class StudioTests(TestCase):
                 self.assertEqual(first.status_code, 200)
                 self.assertEqual(first.json(), self.submit(key).json())
                 job = Generation.objects.get()
+                self.assertEqual(job.resolution, "720p")
                 self.assertEqual(job.status, "queued")
                 Generation.objects.update(created=timezone.now() - timedelta(seconds=4))
                 simulation.synchronize()
@@ -100,7 +102,42 @@ class StudioTests(TestCase):
             job = Generation.objects.get()
             self.assertEqual(job.status, "failed")
             self.assertIsNone(job.thumbnail)
-            self.assertContains(self.client.get("/history/"), "kedaluwarsa")
+            self.assertContains(self.client.get("/history/"), "expired")
+
+    def test_resolution_validation_reuse_and_download(self):
+        for value in ("", "4k", "1080", "../1080p"):
+            self.assertEqual(self.submit(resolution=value).status_code, 400)
+        with TemporaryDirectory() as folder, override_settings(DATA=Path(folder)):
+            path = simulation.sample_path("portrait", 10, "1080p")
+            path.parent.mkdir()
+            path.write_bytes(b"1080p test fixture")
+            result = self.submit(resolution="1080p")
+            job = Generation.objects.get(pk=result.json()["id"])
+            Generation.objects.filter(pk=job.pk).update(
+                created=timezone.now() - timedelta(minutes=1)
+            )
+            response = self.client.get(f"/?reuse={job.pk}")
+            self.assertContains(response, 'value="1080p" checked')
+            self.assertContains(response, 'name="resolution" value="1080p"')
+            self.assertContains(self.client.get("/history/"), "1080p")
+            download = self.client.get(f"/media/{job.pk}/download/")
+            self.assertEqual(
+                b"".join(download.streaming_content), b"1080p test fixture"
+            )
+
+    def test_legacy_simulation_uses_original_sample(self):
+        self.submit()
+        job = Generation.objects.get()
+        Generation.objects.update(resolution="", status="completed")
+        with TemporaryDirectory() as folder, override_settings(DATA=Path(folder)):
+            path = simulation.sample_path("portrait", 10)
+            path.parent.mkdir()
+            path.write_bytes(b"legacy test fixture")
+            response = self.client.get(f"/media/{job.pk}/download/")
+            self.assertEqual(
+                b"".join(response.streaming_content), b"legacy test fixture"
+            )
+            self.assertContains(self.client.get(f"/?view={job.pk}"), "Original sample")
 
     def test_prompt_persistence_and_ownership(self):
         self.client.post(
@@ -129,9 +166,9 @@ class StudioTests(TestCase):
         )
         self.assertNotContains(self.client.get("/admin/"), key)
         self.assertNotEqual(Preferences.current().encrypted_key, key)
-        with patch.object(kling, "test_connection", return_value="Terhubung"):
+        with patch.object(kling, "test_connection", return_value="Connected"):
             self.client.post("/admin/", {"action": "test"})
-        self.assertEqual(Preferences.current().connection, "Terhubung")
+        self.assertEqual(Preferences.current().connection, "Connected")
         self.client.post("/admin/", {"action": "settings", "name": "Studio", "days": 2})
         self.client.force_login(self.member)
         self.assertEqual(self.submit().status_code, 403)
@@ -188,10 +225,11 @@ class StudioTests(TestCase):
         key = uuid4()
         adapter = KlingTasks("kling-3.0", str(uuid4()))
         with patch.object(adapter, "request", return_value={"id": "mock"}) as mock:
-            adapter.create_video_task(key, picture(), "Orbit", 10)
+            adapter.create_video_task(key, picture(), "Orbit", 10, resolution="1080p")
             path, body = mock.call_args.args
             self.assertEqual(path, "/image-to-video/kling-3.0")
             self.assertEqual(body["options"]["external_task_id"], str(key))
+            self.assertEqual(body["settings"]["resolution"], "1080p")
         with patch.object(
             adapter,
             "request",

@@ -40,7 +40,7 @@ class Command(BaseCommand):
             + html.escape(url, quote=True)
             + '"><a href="'
             + html.escape(url, quote=True)
-            + '">Buka studio</a>',
+            + '">Open studio</a>',
             encoding="utf-8",
         )
         worker = subprocess.Popen(
@@ -52,7 +52,7 @@ class Command(BaseCommand):
             ]
         )
         self.stdout.write(f"Studio: http://127.0.0.1:{port}/")
-        self.stdout.write(f"Akses pertama: {launch}")
+        self.stdout.write(f"First access: {launch}")
         try:
             if not options["no_browser"]:
                 webbrowser.open(launch.as_uri())

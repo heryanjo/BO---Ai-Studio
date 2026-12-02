@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SIZES = {"landscape": (768, 432), "portrait": (432, 768)}
 DURATIONS = (5, 10, 15)
 FPS = 24
+RESOLUTIONS = {"": 432, "720p": 720, "1080p": 1080}
 
 
 def render_planet(path, width, height):
@@ -79,9 +80,16 @@ def render_planet(path, width, height):
         out.write(pixels)
 
 
-def build_orientation(ffmpeg, output, orientation, force):
-    width, height = SIZES[orientation]
-    targets = {d: output / f"{orientation}-{d}.mp4" for d in DURATIONS}
+def build_orientation(ffmpeg, output, orientation, resolution, force):
+    short_edge = RESOLUTIONS[resolution]
+    long_edge = short_edge * 16 // 9
+    width, height = (
+        (long_edge, short_edge)
+        if orientation == "landscape"
+        else (short_edge, long_edge)
+    )
+    suffix = f"-{resolution}" if resolution else ""
+    targets = {d: output / f"{orientation}-{d}{suffix}.mp4" for d in DURATIONS}
     needed = [d for d, target in targets.items() if force or not target.is_file()]
     if not needed:
         return
@@ -89,10 +97,11 @@ def build_orientation(ffmpeg, output, orientation, force):
     with tempfile.TemporaryDirectory(dir=output) as directory:
         work = Path(directory)
         still = work / "original.ppm"
-        render_planet(still, width * 2, height * 2)
+        source_width, source_height = SIZES[orientation]
+        render_planet(still, source_width * 2, source_height * 2)
         master = work / "15.mp4"
         motion = (
-            f"scale={width * 4}:{height * 4},"
+            f"scale={source_width * 4}:{source_height * 4},"
             f"zoompan=z='1.02+0.00050*on':x='iw/2-iw/zoom/2':"
             f"y='ih/2-ih/zoom/2':d={15 * FPS}:s={width}x{height}:fps={FPS}"
         )
@@ -151,7 +160,8 @@ def main():
         parser.exit(1, "Install FFmpeg with libx264 and add ffmpeg to PATH.\n")
     args.output.mkdir(parents=True, exist_ok=True)
     for orientation in SIZES:
-        build_orientation(ffmpeg, args.output, orientation, args.force)
+        for resolution in RESOLUTIONS:
+            build_orientation(ffmpeg, args.output, orientation, resolution, args.force)
 
 
 if __name__ == "__main__":

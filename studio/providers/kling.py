@@ -26,7 +26,7 @@ def test_connection(ciphertext):
     try:
         token = Fernet(settings.ENCRYPTION_KEY).decrypt(ciphertext.encode()).decode()
     except InvalidToken:
-        return "Periksa kunci enkripsi server"
+        return "Check the server encryption key"
     req = Request(url, headers={"Authorization": f"Bearer {token}"})
     try:
         with build_opener(NoRedirect()).open(req, timeout=8) as response:
@@ -34,13 +34,13 @@ def test_connection(ciphertext):
         if isinstance(payload, dict) and payload.get("code") == 0:
             data = payload.get("data")
             if isinstance(data, dict) and data.get("code") == 0:
-                return "Terhubung"
-        return "Ditolak oleh provider"
+                return "Connected"
+        return "Rejected by the provider"
     except HTTPError as exc:
         return {
-            401: "Kredensial ditolak",
-            403: "Akses ditolak",
-            429: "Batas permintaan tercapai",
-        }.get(exc.code, "Provider tidak tersedia")
+            401: "Credentials rejected",
+            403: "Access denied",
+            429: "Rate limit reached",
+        }.get(exc.code, "Provider unavailable")
     except (URLError, TimeoutError, ValueError):
-        return "Koneksi gagal"
+        return "Connection failed"

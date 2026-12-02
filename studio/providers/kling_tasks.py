@@ -27,7 +27,9 @@ class KlingTasks:
 
     def __init__(self, model, token):
         if model != self.model or not token:
-            raise ValueError("Konfigurasi model atau kredensial belum terverifikasi.")
+            raise ValueError(
+                "The model configuration or credentials have not been verified."
+            )
         self.token = token
         self.transport = build_opener(NoRedirect())
 
@@ -43,19 +45,31 @@ class KlingTasks:
         with self.transport.open(request, timeout=30) as response:
             result = json.load(response)
         if result.get("code") != 0:
-            raise ValueError("Provider menolak permintaan.")
+            raise ValueError("The provider rejected the request.")
         return result["data"]
 
     def create_video_task(
-        self, request_id: UUID, image: bytes, prompt: str, duration: int
+        self,
+        request_id: UUID,
+        image: bytes,
+        prompt: str,
+        duration: int,
+        resolution: str = "720p",
     ):
-        if not prompt.strip() or len(prompt) > 3072 or duration not in self.durations:
-            raise ValueError("Prompt atau durasi tidak didukung oleh model.")
+        if (
+            not prompt.strip()
+            or len(prompt) > 3072
+            or duration not in self.durations
+            or resolution not in ("720p", "1080p")
+        ):
+            raise ValueError(
+                "The prompt, duration, or resolution is unsupported by this model."
+            )
         if len(image) > 50_000_000:
-            raise ValueError("Ukuran gambar melampaui batas provider.")
+            raise ValueError("The image exceeds the provider size limit.")
         with Image.open(BytesIO(image), formats=["JPEG", "PNG"]) as frame:
             if min(frame.size) < 300 or not 0.4 <= frame.width / frame.height <= 2.5:
-                raise ValueError("Dimensi gambar tidak didukung oleh model.")
+                raise ValueError("The image dimensions are unsupported by this model.")
             frame.verify()
         return self.request(
             "/image-to-video/" + self.model,
@@ -67,7 +81,7 @@ class KlingTasks:
                         "url": base64.b64encode(image).decode("ascii"),
                     },
                 ],
-                "settings": {"duration": duration},
+                "settings": {"duration": duration, "resolution": resolution},
                 "options": {"external_task_id": str(request_id)},
             },
         )
