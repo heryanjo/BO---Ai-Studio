@@ -29,7 +29,7 @@ for clip in (ROOT/"runtime/samples").glob("*p.mp4"):
         subprocess.run(["ffmpeg","-loglevel","error","-i",str(clip),"-vf","fps=12","-c:v","libx264","-crf","35","-movflags","+faststart",str(output)],check=True)
 if len(list((assets/"samples").glob("*.mp4"))) != 12:
     raise RuntimeError("Build the studio simulation samples first.")
-for name in ("worker.js", "build.mjs", "drizzle", ".openai", "package.json"):
+for name in ("worker.js", "admin.js", "build.mjs", "drizzle", ".openai", "package.json"):
     source = ROOT/"sites"/name
     if source.is_dir():
         shutil.copytree(source,target/name,dirs_exist_ok=True)

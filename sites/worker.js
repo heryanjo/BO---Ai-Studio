@@ -25,11 +25,15 @@ function jobActions(j) {
     (state(j)==="completed"?'<a class="ghost" href="/media/'+j.id+'/download/">Download MP4</a>':'')+
     '<form method="post" data-confirm="Delete this generation?" action="/history/'+j.id+'/delete/"><button class="textbtn danger">Delete</button></form></div>';
 }
-function page(title,content,body,ownerLabel) {
+function page(title,content,body,ownerLabel,isAdmin) {
   const parser = new HTMLRewriter()
     .on(".account-tools .avatar",{element:e=>{e.setInnerContent(ownerLabel.slice(0,1));e.setAttribute("title",ownerLabel);}})
     .on('.account-tools form',{element:e=>e.replace('<a class="tool" href="/signout-with-chatgpt?return_to=%2F" target="_top" aria-label="Sign out">↪</a>',{html:true})})
     .on("title",{element:e=>e.setInnerContent(title+" · AI Motion Studio")});
+  if (isAdmin) parser.on(".account-tools .avatar", {element:e=>e.before(
+    '<a class="tool" href="/admin/" aria-label="Admin panel" title="Admin panel"><svg aria-hidden="true" class="ic"><use href="#i-admin"/></svg></a>',
+    {html:true}
+  )});
   if(content!==null) {
     parser.on("main.canvas",{element:e=>e.replace('<main class="canvas"><header class="page-head"><h1>'+esc(title)+'</h1></header>'+content+'</main>',{html:true})});
     parser.on(".studio-nav a",{element:e=>{e.removeAttribute("aria-current");if(e.getAttribute("href")===(title==="Generation history"?"/history/":title==="Prompt library"?"/prompts/":""))e.setAttribute("aria-current","page");}});
@@ -40,13 +44,19 @@ async function app(request,env) {
   const url=new URL(request.url),p=url.pathname;
   const owner=request.headers.get("oai-authenticated-user-id");
   if(!owner) return html('<!doctype html><html lang="en"><title>AI Motion Studio</title><h1>AI Motion Studio</h1><a href="/signin-with-chatgpt?return_to=%2F" target="_top">Sign in with ChatGPT</a></html>');
-  const label=request.headers.get("oai-authenticated-user-email")||"Studio member";
+  const email=request.headers.get("oai-authenticated-user-email");
+  const label=email||"Studio member";
+  const isAdmin=Boolean(email && env.STUDIO_ADMIN_EMAIL && email.toLowerCase()===env.STUDIO_ADMIN_EMAIL.toLowerCase());
   if(p.startsWith("/static/studio/"))return binary(p,request);
   const stmt=(sql,...args)=>env.DB.prepare(sql).bind(owner,...args);
   const findJob=id=>stmt("SELECT * FROM jobs WHERE owner=? AND id=?",id).first();
   const findPrompt=id=>stmt("SELECT * FROM prompts WHERE owner=? AND id=?",id).first();
   const go=path=>Response.redirect(new URL(path,url).href,303);
-  const render=(title,content)=>page(title,content,workspace,label);
+  const render=(title,content)=>page(title,content,workspace,label,isAdmin);
+  if(p==="/admin/") {
+    if(!isAdmin)return new Response("Not found",{status:404});
+    return handleKlingAdmin(request,env,owner,stmt,render,go);
+  }
   if(request.method==="POST") {
     if(request.headers.get("origin")!==url.origin)return json({error:"Reload the page and try again."},403);
     if(Number(request.headers.get("content-length"))>12*1024*1024)return json({error:"Choose an image up to 10 MB."},413);
@@ -79,7 +89,7 @@ async function app(request,env) {
   if(media||poll){const j=await findJob((media||poll)[1]);if(!j)return json({error:"Not found"},404);if(poll)return json({status:state(j),error:""});
     if(state(j)!=="completed")return json({error:"Processing"},409);
     return binary("/samples/"+j.ratio+"-"+j.duration+"-"+j.resolution+".mp4",request,media[2]==="download"?"simulation-"+j.id+".mp4":null);}
-  if(p==="/settings/")return render("Account settings",'<section class="panel form-panel"><h2>ChatGPT account</h2><p>'+esc(label)+'</p><p>Your prompts and simulation history are saved privately on this Site. Uploaded source images are discarded after validation.</p></section>');
+  if(p==="/settings/")return render("Account settings",'<section class="panel form-panel"><h2>ChatGPT account</h2><p>'+esc(label)+'</p><p>Your prompts and simulation history are saved privately on this Site. Uploaded source images are discarded after validation.</p>'+(isAdmin?'<a class="ghost" href="/admin/">API configuration</a>':'')+'</section>');
   const edit=p.match(/^\/prompts\/([a-f0-9-]+)\/$/);
   if(edit||p==="/prompts/new/"){
     const item=edit?await findPrompt(edit[1]):{};
@@ -109,6 +119,6 @@ async function app(request,env) {
     const preview=status==="completed"?'<video class="player '+selected.ratio+'" controls playsinline preload="metadata" src="/media/'+selected.id+'/video/"></video>':'<div class="screen"><div class="screen-caption"><b>Preparing sample video…</b></div></div>';
     rewrite.on(".preview",{element:e=>e.setInnerContent('<header class="panel-head"><h2>Preview</h2><span class="status">'+status+'</span></header>'+preview+'<div id="selected-job" class="preview-details" data-id="'+selected.id+'" data-status="'+status+'"><small>Simulation · '+details(selected)+'</small><p id="job-prompt">'+esc(selected.prompt)+'</p><div class="actions">'+(status==="completed"?'<a class="ghost" href="/media/'+selected.id+'/download/">MP4</a>':'')+'<a class="ghost" href="/?reuse='+selected.id+'">Reuse settings</a><button class="ghost" data-copy="#job-prompt">Copy prompt</button></div></div>',{html:true})});
   }
-  return rewrite.transform(page("Video studio",null,workspace.replaceAll("REQUEST_UUID",crypto.randomUUID()),label));
+  return rewrite.transform(page("Video studio",null,workspace.replaceAll("REQUEST_UUID",crypto.randomUUID()),label,isAdmin));
 }
 export default {async fetch(request,env){try{return await app(request,env);}catch(error){console.error(error.name, "Studio request failed");return json({error:"The studio could not complete this request."},500);}}};

@@ -6,6 +6,8 @@ A private image-to-video studio with an English interface. Members upload images
 
 Open the [private studio](https://black-owl-motion-studio.joey-sctnnn.chatgpt.site) with the owner's ChatGPT account. Select a reference still, write a prompt, choose a resolution, and click **Generate simulation**. The hosted studio saves prompts and generation history. It discards uploaded images after validation and returns a sample MP4 matching the selected settings.
 
+Open [Admin panel](https://black-owl-motion-studio.joey-sctnnn.chatgpt.site/admin/) to save the Kling API key and model, test account access, or remove the configuration. The Worker encrypts the Kling key before writing it to D1. It reads `STUDIO_ADMIN_EMAIL` and `STUDIO_ENCRYPTION_KEY` from the Sites secret store. The encryption key is a base64-encoded 32-byte value. Live generation remains locked.
+
 The hosted Worker shares the Django workspace template and static assets. After building the local sample videos, run `python sites/export.py runtime/sites-preview` in the project environment. From the exported directory, run `node build.mjs` to build the Sites Worker. The hosting manifest and database migrations live under `sites/`.
 
 ## Start on Windows
